@@ -13,10 +13,11 @@
     };                                                                      \
                                                                             \
     static bool list_init_##name(struct ml_list_##name *p, int capacity) {  \
-        void *mem = ml_memory_malloc(capacity * sizeof(type));              \
+        int count = capacity > 0 ? capacity : 1;                            \
+        void *mem = ml_memory_malloc(count * sizeof(type));                 \
         if (!mem)                                                           \
             return false;                                                   \
-        *p = (struct ml_list_##name) {mem, 0, capacity};                    \
+        *p = (struct ml_list_##name) {mem, 0, count};                       \
         return true;                                                        \
     }                                                                       \
                                                                             \
@@ -32,7 +33,7 @@
         int req_capacity = p->count + n;                                    \
         if (req_capacity > p->capacity) {                                   \
             int new_capacity = p->capacity;                                 \
-            while (new_capacity >= req_capacity)                            \
+            while (new_capacity < req_capacity)                             \
                 new_capacity <<= 1;                                         \
             size_t new_size = new_capacity * sizeof(type);                  \
             void *new_base = ml_memory_realloc(p->base, new_size);          \

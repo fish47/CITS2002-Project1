@@ -1,10 +1,10 @@
+#include <cppunit/TestAssert.h>
 extern "C" {
 #include "ml_compile.h"
 }
 
 #include "base.h"
 
-#include <cstring>
 #include <vector>
 #include <string>
 #include <random>
@@ -65,14 +65,16 @@ private:
     }
 
 public:
-    Compiler() { ml_compile_ctx_init(&ctx, nullptr); }
+    Compiler(const ml_compile_ctx_init_args *args) { ml_compile_ctx_init(&ctx, args); }
+    Compiler(const ml_compile_ctx_init_args args) : Compiler(&args) {}
+    Compiler() : Compiler(nullptr) {}
     ~Compiler() { ml_compile_ctx_uninit(&ctx); }
 
     const std::vector<int>& getGlobalArgIndexes() { return args; }
     const std::vector<RawString>& getGlobalVariables() { return globals; }
     const std::vector<Function>& getFunctions() { return functions; }
 
-    enum ml_compile_result feedLines(std::vector<RawString>&& lines) {
+    enum ml_compile_result feedLines(std::vector<RawString> &&lines) {
         args.clear();
         globals.clear();
         functions.clear();
@@ -91,6 +93,7 @@ class TestCompileCollect : public BaseTextFixture {
     CPPUNIT_TEST_SUITE(TestCompileCollect);
     CPPUNIT_TEST(testGloabVariables);
     CPPUNIT_TEST(testGlobalArgIndexes);
+    CPPUNIT_TEST(testLongNames);
     CPPUNIT_TEST_SUITE_END();
 
 public:
@@ -152,6 +155,40 @@ public:
         CPPUNIT_ASSERT(checkList(c2.getGlobalArgIndexes(), {
             0, 1, 2, 3, 47,
         }));
+    }
+
+    static std::string makeRepeatedName(const char *name, int repeat) {
+        std::string result;
+        for (int i = 0; i < repeat; i++)
+            result.append(name);
+        return result;
+    }
+
+    void testLongNames() {
+        const std::vector<std::string> items {
+            makeRepeatedName("abc", 16),
+            makeRepeatedName("what", 128),
+            makeRepeatedName("christmas", 1024),
+        };
+
+        Compiler c(ml_compile_ctx_init_args{1, 1});
+        {
+            std::vector<std::string> lines;
+            for (const auto &item : items) 
+                lines.push_back(item + " <- 0");
+
+            std::vector<RawString> args;
+            std::transform(lines.cbegin(), lines.cend(), std::back_inserter(args),
+                           [](const std::string &l) { return RawString(l.c_str()); });
+            CPPUNIT_ASSERT_EQUAL(ML_COMPILE_RESULT_SUCCEED, c.feedLines(std::move(args)));
+        }
+
+        CPPUNIT_ASSERT_EQUAL(items.size(), c.getGlobalVariables().size());
+        for (int i = 0; i < items.size(); i++) {
+            const auto &globals = c.getGlobalVariables();
+            auto it = std::find(globals.begin(), globals.end(), items[i].c_str());
+            CPPUNIT_ASSERT(it != globals.end());
+        }
     }
 };
 
