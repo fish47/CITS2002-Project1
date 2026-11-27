@@ -82,6 +82,9 @@ if (_pkg_cppunit_FOUND)
             <cppunit/extensions/HelperMacros.h>
     )
 
+    enable_testing()
+    add_test(NAME TestAll
+        COMMAND $<TARGET_FILE:runml_test>)
 endif()
 
 add_custom_command(
